@@ -1,0 +1,10 @@
+.DS_Store
+.playwright-cli/
+.env
+.env.*
+*.log
+*.zip
+snapshot.js
+node_modules/
+.wrangler/
+.dev.vars*

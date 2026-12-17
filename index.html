@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vogue Clouds • Internet trends</title>
+  <link rel="preload" href="saira.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="icon" href="cloud.svg" /><link rel="stylesheet" href="style.css" />
+  <header>
+    <h1><img src="cloud.svg" alt="" />Vogue Clouds</h1>
+    <button id="help"><i data-icon="help"></i>How it works</button
+    ><button id="theme" aria-label="Toggle dark mode"><i data-icon="moon"></i></button>
+  </header>
+  <main>
+    <nav aria-label="Select sources"></nav>
+    <section>
+      <div class="bar">
+        <span id="status" role="status"></span
+        ><button id="motion" aria-label="Pause motion" title="Pause motion">
+          <i data-icon="pause"></i></button
+        ><button id="refresh" aria-label="Refresh feeds" title="Refresh feeds">
+          <i data-icon="refresh"></i></button
+        ><button id="download" title="Download cloud as PNG" aria-label="Download cloud as PNG">
+          <i data-icon="download"></i>
+        </button>
+      </div>
+      <div id="cloud"></div>
+      <div class="controls">
+        <label for="density"><i data-icon="sliders"></i>Resolution</label
+        ><button id="less" aria-label="Fewer words">−</button
+        ><input id="density" type="range" min="10" max="120" step="5" value="60" /><button
+          id="more"
+          aria-label="More words"
+        >
+          +</button
+        ><output for="density"></output>
+      </div>
+    </section>
+    <footer>
+      <span><i data-icon="pointer"></i> Select a word to explore its sources</span
+      ><span class="credit"
+        >Created by <a href="https://github.com/wooijoohyuk">WJH</a> · Vibe-coded with ChatGPT
+        &amp; Codex</span
+      >
+    </footer>
+  </main>
+  <dialog>
+    <button id="close" aria-label="Close">×</button>
+    <article></article>
+  </dialog>
+  <script src="feeds.js"></script>
+  <script src="app.js"></script>
+</html>
