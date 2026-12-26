@@ -18,7 +18,16 @@ const icon = (k) =>
 document.querySelectorAll('i').forEach((i) => (i.innerHTML = icon(i.dataset.icon)));
 // One bit per feed makes each combination a stable cache key.
 const xIndex = platforms.indexOf('X');
-let selection = (1 << platforms.length) - 1;
+const allSources = (1 << platforms.length) - 1;
+let selection = allSources;
+const selectAll = document.createElement('button');
+selectAll.id = 'select-all';
+selectAll.innerHTML = 'Select All<i aria-hidden="true">' + icon('check') + '</i>';
+selectAll.onclick = () => {
+  selection = selection === allSources ? 0 : allSources;
+  rank();
+};
+$('nav').append(selectAll);
 const selected = (_, i) => Boolean(selection & (1 << i));
 let feeds = platforms.map(() => ({ rows: [], time: 0, saved: true })),
   busy = false,
@@ -107,8 +116,13 @@ try {
     feeds = [...cached.map((f) => ({ ...f, saved: true })), feeds[xIndex]];
 } catch {}
 function rank() {
+  selectAll.setAttribute(
+    'aria-pressed',
+    selection === allSources ? 'true' : selection ? 'mixed' : 'false',
+  );
+  selectAll.title = selection === allSources ? 'Deselect all sources' : 'Select all sources';
   document
-    .querySelectorAll('nav button')
+    .querySelectorAll('nav button:not(#select-all)')
     .forEach((b, i) => b.setAttribute('aria-pressed', selected(b, i)));
   words = ranked(feeds);
   if (
@@ -173,6 +187,35 @@ function statusText() {
         : saved + ' saved · ' + (chosen.length - saved) + ' refreshed'
       : 'Updated ' + stamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
+// Reading the shared status never starts a paid request.
+async function xRetryTime() {
+  try {
+    const response = await fetch('/api/x-status', { signal: AbortSignal.timeout(2500) });
+    if (response.ok) return Date.parse((await response.json()).nextEligible);
+  } catch {
+    // The static preview and offline clients may not have a Worker.
+  }
+  return null;
+}
+
+let retryTimer;
+function xUnavailableMessage() {
+  const retryAt = feeds[xIndex].retryAt;
+  if (!retryAt) return 'X trends are unavailable. You can still explore the other sources.';
+  const remaining = retryAt - Date.now();
+  if (remaining <= 0) return 'X trends are unavailable. Refresh the feeds to retry now.';
+  retryTimer = setTimeout(draw, Math.min(remaining + 50, 2147483647));
+  // Round up so the suggested minute is never inside the cooldown.
+  const when = new Date(Math.ceil(retryAt / 60000) * 60000).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
+  return 'X trends are unavailable. Refresh the feeds at ' + when + ' or later to retry.';
+}
+
 async function readX(time) {
   const response = await fetch('/x-trends', { signal: AbortSignal.timeout(8500) });
   if (!response.ok) throw Error();
@@ -225,7 +268,7 @@ async function refresh() {
         if (rows.length < 5) throw Error();
         return { rows, time, day };
       } catch {
-        if (i === xIndex) return { rows: [], time, saved: true };
+        if (i === xIndex) return { rows: [], time, saved: true, retryAt: await xRetryTime() };
         return { ...feeds[i], saved: true };
       }
     }),
@@ -325,6 +368,7 @@ function place(w, h, n) {
 }
 let lastDark;
 function draw() {
+  clearTimeout(retryTimer);
   const w = cloud.clientWidth,
     h = cloud.clientHeight,
     n = +range.value;
@@ -334,7 +378,9 @@ function draw() {
       ? 'Select one or more sources above to build your cloud.'
       : busy
         ? 'Loading posts…'
-        : 'No posts available. Try refreshing the feeds.';
+        : selection === 1 << xIndex
+          ? xUnavailableMessage()
+          : 'No posts available. Try refreshing the feeds.';
     $('output').textContent = '0 words';
     $('#less').disabled = $('#more').disabled = true;
     return;

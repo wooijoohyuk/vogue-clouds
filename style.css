@@ -511,3 +511,27 @@ nav button {
     display: none;
   }
 }
+
+#select-all {
+  font-weight: 700;
+}
+#select-all[aria-pressed='mixed'] i {
+  display: grid;
+  place-items: center;
+  border-color: var(--accent);
+}
+#select-all[aria-pressed='mixed'] svg {
+  display: none;
+}
+#select-all[aria-pressed='mixed'] i::after {
+  content: '';
+  width: 65%;
+  height: 2px;
+  background: var(--accent);
+}
+@media (min-width: 1151px) {
+  nav button {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}
