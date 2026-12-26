@@ -28,13 +28,14 @@ export async function loadTrends(storage, token, request = fetch, now = Date.now
   kv.put('budget', budget);
   if (sample && !fallback) kv.delete('sample');
   await storage.sync();
-  let error = 'unavailable';
+  let error = 'network';
   try {
     const res = await request(endpoint, {
       headers: { Authorization: 'Bearer ' + token.trim() },
       redirect: 'error',
       signal: AbortSignal.timeout(6500),
     });
+    error = res.ok ? 'empty-response' : 'upstream-' + res.status;
     if (res.ok) {
       const { data } = await res.json();
       const names = [
