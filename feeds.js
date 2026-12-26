@@ -6,6 +6,7 @@ const platforms = [
   'DEV Community',
   'Bluesky',
   'App Store',
+  'X',
 ];
 const extract = [
   (d) =>

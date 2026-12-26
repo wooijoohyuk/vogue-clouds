@@ -17,6 +17,7 @@ const icon = (k) =>
   `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[k]}"/></svg>`;
 document.querySelectorAll('i').forEach((i) => (i.innerHTML = icon(i.dataset.icon)));
 // One bit per feed makes each combination a stable cache key.
+const xIndex = platforms.indexOf('X');
 let selection = (1 << platforms.length) - 1;
 const selected = (_, i) => Boolean(selection & (1 << i));
 let feeds = platforms.map(() => ({ rows: [], time: 0, saved: true })),
@@ -34,6 +35,7 @@ platforms.forEach((name, i) => {
       '<b class="d">DEV</b>',
       '<b class="sky">B</b>',
       '<b class="apps">A</b>',
+      '<b class="x-mark">𝕏</b>',
     ][i] +
     name +
     '<i aria-hidden="true">' +
@@ -63,18 +65,22 @@ function ranked(feeds) {
     const scores = new Map();
     for (const [title, url, count] of rows) {
       const seen = new Set();
-      for (const token of title.replaceAll('A.I.', 'AI').match(/[\p{L}][\p{L}\d]*/gu) || []) {
+      // Preserve X topic names, including hashtags and multi-word phrases.
+      const tokens =
+        i === xIndex ? [title] : title.replaceAll('A.I.', 'AI').match(/[\p{L}][\p{L}\d]*/gu) || [];
+      for (const token of tokens) {
         const k = token.toLowerCase();
         if (
-          stop.has(k) ||
-          seen.has(k) ||
-          (k.length < 3 && !['ai', 'uk', 'us', 'eu', 'vr', 'js', 'go'].includes(k))
+          i !== xIndex &&
+          (stop.has(k) ||
+            seen.has(k) ||
+            (k.length < 3 && !['ai', 'uk', 'us', 'eu', 'vr', 'js', 'go'].includes(k)))
         )
           continue;
         seen.add(k);
         if (!scores.has(k)) scores.set(k, { name: token, score: 0, links: [] });
         const item = scores.get(k);
-        item.score += Math.log2(2 + count);
+        item.score += i === xIndex ? (51 - count) / 50 : Math.log2(2 + count);
         item.links.push({ title, url, count, i });
       }
     }
@@ -95,17 +101,22 @@ let previous;
 try {
   const cached = JSON.parse(localStorage.getItem('vc-feeds-v3'));
   if (
-    cached?.length === platforms.length &&
+    cached?.length === xIndex &&
     cached.every((f) => Array.isArray(f.rows) && Number.isFinite(f.time))
   )
-    feeds = cached.map((f) => ({ ...f, saved: true }));
+    feeds = [...cached.map((f) => ({ ...f, saved: true })), feeds[xIndex]];
 } catch {}
 function rank() {
   document
     .querySelectorAll('nav button')
     .forEach((b, i) => b.setAttribute('aria-pressed', selected(b, i)));
   words = ranked(feeds);
-  if (previous && words.length && !words[0].change) {
+  if (
+    previous &&
+    (!selected(null, xIndex) || (previous[xIndex].rows.length && feeds[xIndex].rows.length)) &&
+    words.length &&
+    !words[0].change
+  ) {
     const old = new Map(ranked(previous).map((v, i) => [v.name.toLowerCase(), i]));
     const stamp = new Date(previous[0].time).toLocaleString();
     words.slice(0, 120).forEach((v, i) => {
@@ -153,7 +164,7 @@ function statusText() {
       ' saved';
     return;
   }
-  const stamp = new Date(Math.min(...chosen.map((x) => x.time)));
+  const stamp = new Date(Math.min(...chosen.map((x) => x.sampled ?? x.time)));
   el.textContent = busy
     ? 'Updating feeds…'
     : saved
@@ -161,6 +172,20 @@ function statusText() {
         ? 'Saved data · ' + stamp.toLocaleDateString()
         : saved + ' saved · ' + (chosen.length - saved) + ' refreshed'
       : 'Updated ' + stamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+async function readX(time) {
+  const response = await fetch('/x-trends', { signal: AbortSignal.timeout(8500) });
+  if (!response.ok) throw Error();
+  const sampled = Number(response.headers.get('X-Sample-Time'));
+  if (!sampled) throw Error();
+  const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+  const rows = Array.from(doc.querySelectorAll('a'), (a, i) => [
+    a.textContent,
+    'https://x.com/search?q=' + encodeURIComponent(a.textContent),
+    i + 1,
+  ]);
+  if (!rows.length) throw Error();
+  return { rows, time, sampled, saved: time - sampled >= 3 * 3600000 };
 }
 async function refresh() {
   if (busy) return;
@@ -180,6 +205,7 @@ async function refresh() {
     'https://dev.to/api/articles?top=1&per_page=100',
     'https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3Az72i7hdynmk6r22z27h6tvur%2Fapp.bsky.feed.generator%2Fwhats-hot&limit=100',
     'https://itunes.apple.com/us/rss/topfreeapplications/limit=100/json',
+    '/x-trends',
   ];
   async function read(url) {
     const res = await fetch(url, { signal: AbortSignal.timeout(9000) });
@@ -190,6 +216,7 @@ async function refresh() {
   const nextFeeds = await Promise.all(
     urls.map(async (url, i) => {
       try {
+        if (i === xIndex) return await readX(time);
         const data = await read(url);
         const rows = extract[i](data).filter(
           ([t, u, n]) =>
@@ -198,18 +225,20 @@ async function refresh() {
         if (rows.length < 5) throw Error();
         return { rows, time, day };
       } catch {
+        if (i === xIndex) return { rows: [], time, saved: true };
         return { ...feeds[i], saved: true };
       }
     }),
   );
   await fontReady;
   feeds = nextFeeds;
-  if (feeds.every((f) => !f.saved)) {
+  if (feeds.slice(0, xIndex).every((f) => !f.saved)) {
     previous = undefined;
-    if (prior.every((f) => f.time > 0 && f.time === prior[0].time)) previous = prior;
+    if (prior.slice(0, xIndex).every((f) => f.time > 0 && f.time === prior[0].time))
+      previous = prior;
   } else previous = undefined;
   try {
-    localStorage.setItem('vc-feeds-v3', JSON.stringify(feeds));
+    localStorage.setItem('vc-feeds-v3', JSON.stringify(feeds.slice(0, xIndex)));
   } catch {}
   layouts.clear();
   busy = false;
@@ -429,7 +458,12 @@ function details(item) {
       'likes',
       null,
     ][i];
-    const metric = unit ? count.toLocaleString() + ' ' + unit : 'US chart #' + (101 - count);
+    const metric =
+      i === xIndex
+        ? 'Worldwide trend · Search on X'
+        : unit
+          ? count.toLocaleString() + ' ' + unit
+          : 'US chart #' + (101 - count);
     s.textContent = platforms[i] + ' · ' + metric;
     a.append(s);
     $('article').append(a);
@@ -439,7 +473,7 @@ $('#help').onclick = () => {
   show('How it works');
   $('article').insertAdjacentHTML(
     'beforeend',
-    '<p>Toggle any combination of sources above the cloud. Larger words appear in more titles or draw more attention. Each item counts once per word. We use log₂(2 + engagement) for counts, and log₂(103 − rank) for the US free apps chart. Each platform’s top word gets one point, then we add scores across platforms. Size also reflects rank.</p><p>After two successful updates, select a word to compare its rank with the previous snapshot saved in this browser. Rank changes reflect this sample, including ties and changes in the feed. Resolution changes how many top words fit in the cloud.</p>',
+    '<p>Toggle any combination of sources above the cloud. Larger words appear in more titles or draw more attention. Each item counts once per word. We use log₂(2 + engagement) for counts, and log₂(103 − rank) for the US free apps chart. X topics stay intact and use their order in the worldwide trends list. The site checks X at most once every three hours, shared across visitors. Each platform’s top word gets one point, then we add scores across platforms. Size also reflects rank.</p><p>After two successful updates, select a word to compare its rank with the previous snapshot saved in this browser. Rank changes reflect this sample, including ties and changes in the feed. Resolution changes how many top words fit in the cloud.</p>',
   );
   feeds.forEach((f, i) => {
     const p = document.createElement('p');
@@ -456,13 +490,16 @@ $('#help').onclick = () => {
         'top daily posts by reactions',
         'English posts from What’s Hot by likes',
         'free US apps by chart position',
+        'worldwide topics in X trend order',
       ][i];
     const s = document.createElement('small');
     s.textContent = !f.rows.length
       ? busy
         ? 'Loading…'
         : 'No data available'
-      : (f.saved ? 'Saved copy' : 'Fetched') + ' · ' + new Date(f.time).toLocaleString();
+      : (f.saved ? 'Saved copy' : 'Fetched') +
+        ' · ' +
+        new Date(f.sampled ?? f.time).toLocaleString();
     p.append(s);
     $('article').append(p);
   });

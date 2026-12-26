@@ -455,6 +455,10 @@ small {
 .apps {
   background: #1685f4;
 }
+.x-mark {
+  background: #111;
+  font-size: 14px;
+}
 .git {
   background: #24292f;
   font-size: 11px;
@@ -466,7 +470,7 @@ nav {
 nav button {
   font-size: 14px;
   gap: 8px;
-  padding: 9px 14px;
+  padding: 9px 10px;
 }
 #cloud {
   display: grid;

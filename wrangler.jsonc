@@ -4,6 +4,10 @@
   "compatibility_date": "2025-09-01",
   "keep_vars": true,
   "build": { "command": "node build-assets.mjs" },
+  "durable_objects": {
+    "bindings": [{ "name": "X_TRENDS", "class_name": "WorldwideTrends" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorldwideTrends"] }],
   "assets": {
     "directory": ".worker-public",
     "binding": "ASSETS"

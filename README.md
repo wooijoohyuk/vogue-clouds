@@ -1,6 +1,6 @@
 # Vogue Clouds
 
-**Website** · [vogueclouds.com](https://vogueclouds.com/) (launch pending)
+**Website** · [vogueclouds.com](https://vogueclouds.com/)
 
 **Created by [WJH (@wooijoohyuk)](https://github.com/wooijoohyuk). Vibe-coded with ChatGPT and OpenAI Codex.**
 
@@ -26,7 +26,7 @@ cd vogue-clouds
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000). The app uses plain HTML, CSS, and JavaScript. There is no build step or API key to configure. The first load needs an internet connection.
+Open [localhost:8000](http://localhost:8000). The app uses plain HTML, CSS, and JavaScript. This static preview supports the seven direct feeds. X requires the production Worker. The first load needs an internet connection.
 
 ## What the cloud measures
 
@@ -39,14 +39,21 @@ Open [localhost:8000](http://localhost:8000). The app uses plain HTML, CSS, and 
 | DEV Community | Top daily posts | Reactions |
 | Bluesky | English posts from What’s Hot | Likes |
 | App Store | Free US apps | Chart position |
+| X | Worldwide trends | Topic order |
 
-Each word counts once per item. The app weights counts by `log2(2 + count)` and chart entries by `log2(103 - rank)`. Each source’s highest word score is scaled to 1 before the selected sources are added together. Font size reflects score and rank.
+X topics stay intact and are weighted by position, from 1 down to 0.02. For the other sources, each word counts once per item. The app weights counts by `log2(2 + count)` and chart entries by `log2(103 - rank)`. Each source’s highest word score is scaled to 1 before the selected sources are added together. Font size reflects score and rank.
 
 The sources cover different time periods and audiences. A large word means it ranked highly in this sample. It does not establish that interest is growing across the internet. After two successful refreshes, selecting a word shows its rank change against the previous sample.
 
 ## Data and privacy
 
-The browser requests all seven feeds directly on load and refresh. Toggles control which feeds contribute to the cloud. Providers receive those requests and may apply rate limits or change their endpoints. The app stores recent results in local storage under `vc-feeds-v3` for comparison and fallback. Clear site data to remove them. No feed archives or analytics are bundled. Public posts may contain sensitive language.
+The browser requests seven feeds directly on load and refresh. Toggles control which feeds contribute to the cloud. Providers receive those requests and may apply rate limits or change their endpoints. The app stores recent results in local storage under `vc-feeds-v3` for comparison and fallback. Clear site data to remove them. No feed archives or analytics are bundled. Public posts may contain sensitive language.
+
+## X usage limits
+
+The production Worker serves X topics to the page. Only the first visit or refresh after three hours can make a new worldwide request. The site makes no scheduled requests when idle. A single SQLite-backed Cloudflare Durable Object reserves each attempt before contacting X, including failed attempts. The ceiling is 240 attempts per rolling 30 days. Billing, authorization, and rate-limit errors pause calls for 24 hours. Results expire after six hours and stay out of browser local storage.
+
+Keep `X_BEARER_TOKEN` in Worker secrets. Set `X_DISABLED=1` on the Worker to stop the integration. Keep the same namespace and object name across deployments to preserve the budget. Other deployments or applications using the same credentials have independent usage. Review [X pricing](https://docs.x.com/x-api/getting-started/pricing) and configure an account spending limit. Run `node --test x-trends.test.mjs` with Node 22+ to test without a token.
 
 ## License and credit
 
