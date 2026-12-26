@@ -8,3 +8,5 @@ snapshot.js
 node_modules/
 .wrangler/
 .dev.vars*
+
+.worker-public/

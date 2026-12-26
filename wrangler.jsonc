@@ -1,0 +1,11 @@
+{
+  "name": "vogue-clouds",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-09-01",
+  "keep_vars": true,
+  "build": { "command": "node build-assets.mjs" },
+  "assets": {
+    "directory": ".worker-public",
+    "binding": "ASSETS"
+  }
+}
